@@ -111,6 +111,26 @@ export function StoryEditorPage() {
     }
   }
 
+  async function rejectStory() {
+    if (!id) return;
+    const note = window.prompt("Reject note (required) — why is this returning to draft?");
+    if (note === null) return;
+    if (!note.trim()) {
+      setError("Reject note is required");
+      return;
+    }
+    setPublishing(true);
+    setError(null);
+    try {
+      await api.rejectStory(id, note.trim());
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPublishing(false);
+    }
+  }
+
   const commentsEnabled = seo.commentsEnabled !== false;
 
   if (!detail) {
@@ -186,14 +206,24 @@ export function StoryEditorPage() {
               </button>
             )}
             {detail.story.status === "review" && (
-              <button
-                type="button"
-                disabled={publishing}
-                onClick={() => void publishStory()}
-                className="rounded bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
-              >
-                Publish
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={publishing}
+                  onClick={() => void publishStory()}
+                  className="rounded bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+                >
+                  Publish
+                </button>
+                <button
+                  type="button"
+                  disabled={publishing}
+                  onClick={() => void rejectStory()}
+                  className="rounded border border-amber-400 px-3 py-1.5 text-sm text-amber-900 hover:bg-amber-50 disabled:opacity-40"
+                >
+                  Reject to draft
+                </button>
+              </>
             )}
             {detail.story.status === "published" && (
               <button

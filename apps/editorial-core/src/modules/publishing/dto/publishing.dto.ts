@@ -1,4 +1,10 @@
-import { IsBoolean, IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from "class-validator";
 
 export class SubmitStoryDto {
   @IsOptional()
@@ -16,4 +22,12 @@ export class PublishStoryDto {
   @IsOptional()
   @IsBoolean()
   commentsEnabled?: boolean;
+}
+
+/** review → draft; note is required (internal feedback). */
+export class RejectStoryDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  note!: string;
 }

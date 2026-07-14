@@ -10,6 +10,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LiveBlogPage } from "./pages/LiveBlogPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MediaPage } from "./pages/MediaPage";
+import { StaffPage } from "./pages/StaffPage";
 import { StoriesPage } from "./pages/StoriesPage";
 import { StoryEditorPage } from "./pages/StoryEditorPage";
 import { WorkflowBoardPage } from "./pages/WorkflowBoardPage";
@@ -28,7 +29,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 function Shell() {
-  const { me, signOut, primaryRole } = useAuth();
+  const { me, signOut, primaryRole, hasPermission } = useAuth();
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-md px-2 py-1 hover:bg-zinc-100 ${isActive ? "bg-zinc-100 font-semibold text-zinc-900" : "text-zinc-600"}`;
 
@@ -62,6 +63,11 @@ function Shell() {
               <NavLink to="/media" className={linkClass}>
                 Media
               </NavLink>
+              {hasPermission("staff.manage") && (
+                <NavLink to="/staff" className={linkClass}>
+                  Staff
+                </NavLink>
+              )}
             </nav>
           </div>
           <div className="flex items-center gap-3 text-sm">
@@ -110,6 +116,7 @@ export function App() {
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/collections/:id" element={<CollectionEditorPage />} />
             <Route path="/media" element={<MediaPage />} />
+            <Route path="/staff" element={<StaffPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

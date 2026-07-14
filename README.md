@@ -432,8 +432,8 @@ Not in the original 10-phase wiring — fills `08-newsroom-panel-ux.md` chrome t
 - [x] Real Keycloak login (not paste-only)
 - [x] Dashboard home (role-aware queues)
 - [x] Workflow kanban surface
-- [ ] Drag-and-drop cards + reject-with-note API
-- [ ] Full settings/RBAC/staff screens
+- [x] Drag-and-drop cards + reject-with-note API
+- [x] Full settings/RBAC/staff screens
 - [ ] TipTap slash menu + richer sidebar polish
 
 ## Phase 12 — Prove the paper (live publish loop)

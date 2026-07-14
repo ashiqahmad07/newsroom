@@ -125,6 +125,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ note }),
     }),
+  rejectStory: (id: string, note: string) =>
+    request(`/stories/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
 
   // Live blog
   listLiveEntries: (storyId: string) =>
@@ -245,6 +250,39 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+
+  // Staff & RBAC (requires staff.manage)
+  listStaffUsers: () => request<import("./types").StaffUserRow[]>("/staff/users"),
+  updateStaffUser: (
+    id: string,
+    body: { displayName?: string; email?: string; title?: string; status?: string },
+  ) =>
+    request<import("./types").StaffUserRow>(`/staff/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  listDesks: () => request<import("./types").DeskRow[]>("/staff/desks"),
+  createDesk: (body: { slug: string; name: string }) =>
+    request<import("./types").DeskRow>("/staff/desks", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  listRoleAssignments: () =>
+    request<import("./types").RoleAssignmentRow[]>("/staff/role-assignments"),
+  createRoleAssignment: (body: {
+    userId: string;
+    role: string;
+    deskId?: string | null;
+  }) =>
+    request<import("./types").RoleAssignmentRow>("/staff/role-assignments", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  deleteRoleAssignment: (id: string) =>
+    request<{ id: string; deleted: boolean }>(`/staff/role-assignments/${id}`, {
+      method: "DELETE",
+    }),
+
   search: (q: string, cursor?: string) => {
     const base = import.meta.env.VITE_DELIVERY_URL ?? "http://localhost:8081";
     const params = new URLSearchParams({ q });

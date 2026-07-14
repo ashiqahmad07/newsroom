@@ -175,3 +175,31 @@ export interface MeResponse {
     displayName: string;
   };
 }
+
+export interface StaffUserRow {
+  id: string;
+  keycloakSubject: string;
+  displayName: string;
+  email: string;
+  title: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeskRow {
+  id: string;
+  publicationId: string;
+  slug: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface RoleAssignmentRow {
+  id: string;
+  userId: string;
+  publicationId: string;
+  deskId: string | null;
+  role: string;
+  createdAt: string;
+}

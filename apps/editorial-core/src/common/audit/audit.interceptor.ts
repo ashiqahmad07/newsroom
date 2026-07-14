@@ -72,6 +72,20 @@ export class AuditInterceptor implements NestInterceptor {
         method,
         path: request.path,
         params: request.params,
+        ...(isRecord(request.body) && typeof request.body.note === "string"
+          ? { note: request.body.note }
+          : {}),
+        ...(isRecord(responseBody) &&
+        isRecord(responseBody.transition) &&
+        typeof responseBody.transition.note === "string"
+          ? {
+              transition: {
+                from: responseBody.transition.from,
+                to: responseBody.transition.to,
+                note: responseBody.transition.note,
+              },
+            }
+          : {}),
       },
     });
   }

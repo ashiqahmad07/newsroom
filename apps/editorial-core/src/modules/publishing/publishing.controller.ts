@@ -12,7 +12,11 @@ import { JwtAuthGuard } from "../../common/auth/jwt-auth.guard";
 import { PermissionGuard } from "../../common/policy/permission.guard";
 import { RequirePermission } from "../../common/policy/require-permission.decorator";
 import { RequestCtx } from "../../common/policy/request-context.decorator";
-import { PublishStoryDto, SubmitStoryDto } from "./dto/publishing.dto";
+import {
+  PublishStoryDto,
+  RejectStoryDto,
+  SubmitStoryDto,
+} from "./dto/publishing.dto";
 import { PublishingService } from "./publishing.service";
 
 @Controller("stories")
@@ -48,6 +52,21 @@ export class PublishingController {
     @RequestCtx() ctx: RequestContext,
   ) {
     return this.publishing.publish(id, dto, ctx);
+  }
+
+  @Post(":id/reject")
+  @RequirePermission("story.edit.any")
+  @Audited({
+    action: "story.rejected",
+    subjectType: "story",
+    subjectIdFrom: "params.id",
+  })
+  reject(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: RejectStoryDto,
+    @RequestCtx() ctx: RequestContext,
+  ) {
+    return this.publishing.reject(id, dto, ctx);
   }
 
   @Post(":id/unpublish")

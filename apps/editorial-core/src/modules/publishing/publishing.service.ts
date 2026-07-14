@@ -5,13 +5,19 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import type { Permission } from "../../common/policy/permissions";
 import type { RequestContext } from "../../common/auth/auth.types";
 import { DRIZZLE } from "../../database/database.constants";
 import type { AppDatabase } from "../../database/database.module";
-import { contentTypes } from "../../database/schema/stories";
-import { stories } from "../../database/schema/stories";
+import {
+  contentTypes,
+  relatedStories,
+  stories,
+  storyBylines,
+  storyTags,
+  storyVersions,
+} from "../../database/schema/stories";
 import { outbox } from "../../database/schema/publishing";
 import {
   workflowStates,
@@ -21,7 +27,11 @@ import {
 import type { StorySeo } from "../stories/types/content.types";
 import { ContentTypesService } from "../stories/content-types.service";
 import { assertValidCustomFields } from "../stories/field-validator";
-import type { PublishStoryDto, SubmitStoryDto } from "./dto/publishing.dto";
+import type {
+  PublishStoryDto,
+  RejectStoryDto,
+  SubmitStoryDto,
+} from "./dto/publishing.dto";
 
 export interface OutboxPayload {
   storyId: string;
@@ -95,6 +105,25 @@ export class PublishingService {
     });
   }
 
+  /**
+   * review → draft (story.edit.any).
+   * Required note is stored on a story_versions row + returned in transition.
+   */
+  async reject(storyId: string, dto: RejectStoryDto, ctx: RequestContext) {
+    const note = dto.note.trim();
+    if (!note) {
+      throw new BadRequestException("Reject note is required");
+    }
+    return this.transitionStory(storyId, "draft", ctx, {
+      requiredPermission: "story.edit.any",
+      checklist: false,
+      note,
+      emitEvent: null,
+      expectFrom: "review",
+      writeRejectVersion: true,
+    });
+  }
+
   private async transitionStory(
     storyId: string,
     toSlug: string,
@@ -106,6 +135,8 @@ export class PublishingService {
       emitEvent: "story.published" | "story.unpublished" | null;
       commentsEnabled?: boolean;
       reason?: string;
+      expectFrom?: string;
+      writeRejectVersion?: boolean;
     },
   ) {
     if (!ctx.permissions.has(opts.requiredPermission)) {
@@ -120,6 +151,12 @@ export class PublishingService {
       )
       .limit(1);
     if (!story) throw new NotFoundException("Story not found");
+
+    if (opts.expectFrom && story.status !== opts.expectFrom) {
+      throw new BadRequestException(
+        `Reject requires status '${opts.expectFrom}' (current: '${story.status}')`,
+      );
+    }
 
     const transition = await this.findTransition(
       ctx.publicationId,
@@ -142,7 +179,7 @@ export class PublishingService {
       this.assertPublishChecklist(story, transition.guards as Record<string, unknown>);
     }
 
-    // Required custom fields before submit/publish — not on unpublish.
+    // Required custom fields before submit/publish — not on unpublish/reject.
     if (toSlug === "review" || toSlug === "published") {
       const definition = await this.contentTypes.getVersionDefinition(
         story.contentTypeId,
@@ -187,6 +224,44 @@ export class PublishingService {
         .set(updateValues)
         .where(eq(stories.id, storyId))
         .returning();
+
+      if (opts.writeRejectVersion && updated) {
+        const bylines = await tx
+          .select()
+          .from(storyBylines)
+          .where(eq(storyBylines.storyId, storyId));
+        const tags = await tx.select().from(storyTags).where(eq(storyTags.storyId, storyId));
+        const related = await tx
+          .select()
+          .from(relatedStories)
+          .where(eq(relatedStories.storyId, storyId));
+        const [maxRow] = await tx
+          .select({ v: max(storyVersions.version) })
+          .from(storyVersions)
+          .where(eq(storyVersions.storyId, storyId));
+        await tx.insert(storyVersions).values({
+          storyId,
+          version: (maxRow?.v ?? 0) + 1,
+          snapshot: {
+            headline: story.headline,
+            slug: story.slug,
+            status: story.status,
+            primarySectionId: story.primarySectionId,
+            body: story.body,
+            customFields: story.customFields,
+            seo: story.seo,
+            bylines: bylines.map((b) => ({
+              staffId: b.staffId,
+              role: b.role,
+              position: b.position,
+            })),
+            tagIds: tags.map((t) => t.tagId),
+            relatedStoryIds: related.map((r) => r.relatedStoryId),
+          },
+          createdBy: ctx.user.staffUserId ?? null,
+          note: `rejected: ${opts.note}`,
+        });
+      }
 
       let outboxRow: typeof outbox.$inferSelect | null = null;
 
