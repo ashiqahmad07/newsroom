@@ -1,0 +1,17 @@
+{
+  "eventId": "303",
+  "eventType": "collection.updated",
+  "eventVersion": 1,
+  "occurredAt": "2026-07-14T10:00:00.000Z",
+  "publicationId": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "collectionId": "55555555-5555-4555-8555-555555555555",
+    "slug": "home",
+    "updatedAt": "2026-07-14T10:00:00.000Z",
+    "cacheTags": [
+      "collection:55555555-5555-4555-8555-555555555555",
+      "publication:00000000-0000-4000-8000-000000000001",
+      "homepage"
+    ]
+  }
+}

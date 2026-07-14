@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package newsroom.events.v1;
+
+option go_package = "github.com/antigravity/newsroom/packages/contracts/gen/go/newsroom/events/v1;eventsv1";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/struct.proto";
+import "newsroom/events/v1/events.proto";
+
+// Envelope wraps every domain event published from the transactional outbox.
+// event_id ALWAYS equals publishing.outbox.id (stringified) so consumers can
+// idempotently dedupe on it.
+message EventEnvelope {
+  // Outbox row id as decimal string (bigserial).
+  string event_id = 1;
+  // Stable type string, e.g. "story.published". Must match EventType enum name
+  // in lower_snake form used by outbox.event_type.
+  string event_type = 2;
+  // Schema version of the payload message (starts at 1).
+  int32 event_version = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  string publication_id = 5; // uuid
+  // Payload is the type-specific message encoded as Struct for storage in
+  // outbox.payload jsonb, OR use the typed Any-style oneof via TypedPayload.
+  // Prefer TypedPayload in the wire format between relay and consumers.
+  oneof body {
+    google.protobuf.Struct payload = 6;
+    TypedPayload typed = 7;
+  }
+}
+
+// Strongly typed payload oneof — extend when adding events.
+message TypedPayload {
+  oneof event {
+    StoryPublished story_published = 1;
+    StoryUpdated story_updated = 2;
+    StoryUnpublished story_unpublished = 3;
+    LiveEntryPublished live_entry_published = 4;
+    AlertPublished alert_published = 5;
+    CollectionUpdated collection_updated = 6;
+    AssetReady asset_ready = 7;
+  }
+}
+
+enum EventType {
+  EVENT_TYPE_UNSPECIFIED = 0;
+  EVENT_TYPE_STORY_PUBLISHED = 1;
+  EVENT_TYPE_STORY_UPDATED = 2;
+  EVENT_TYPE_STORY_UNPUBLISHED = 3;
+  EVENT_TYPE_LIVE_ENTRY_PUBLISHED = 4;
+  EVENT_TYPE_ALERT_PUBLISHED = 5;
+  EVENT_TYPE_COLLECTION_UPDATED = 6;
+  EVENT_TYPE_ASSET_READY = 7;
+}

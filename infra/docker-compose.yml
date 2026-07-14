@@ -1,0 +1,183 @@
+# Local development stack for the Newsroom platform.
+# Phase 1 done-criteria: `docker compose up` — all services healthy.
+#
+# Usage (from repo root `newsroom/`):
+#   docker compose -f infra/docker-compose.yml up -d
+#   pnpm db:migrate
+
+name: newsroom
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: newsroom-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: newsroom
+      POSTGRES_PASSWORD: newsroom
+      POSTGRES_DB: newsroom
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newsroom -d newsroom"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: [newsroom]
+
+  redis:
+    image: redis:7-alpine
+    container_name: newsroom-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [newsroom]
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.1
+    container_name: newsroom-opensearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      plugins.security.disabled: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health | grep -E '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+    networks: [newsroom]
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2.4
+    container_name: newsroom-keycloak
+    restart: unless-stopped
+    command:
+      [
+        "start-dev",
+        "--http-port=8080",
+        "--import-realm",
+        # Prefer Lax so cookies work on plain http://localhost (SameSite=None forces Secure).
+        "--spi-cookie-default-same-site=Lax",
+      ]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_SPI_COOKIE_DEFAULT_SAME_SITE: Lax
+    volumes:
+      - ./keycloak/realms:/opt/keycloak/data/import:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    networks: [newsroom]
+
+  # Coral Talk v9.11.3 — pinned (locked). Own Mongo + Redis.
+  # CMS staff get NO Coral access (moderation is separate staff).
+  coral-mongo:
+    image: mongo:6.0
+    container_name: newsroom-coral-mongo
+    restart: unless-stopped
+    volumes:
+      - coral_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks: [newsroom]
+
+  coral-redis:
+    image: redis:7-alpine
+    container_name: newsroom-coral-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [newsroom]
+
+  coral:
+    image: coralproject/talk:9.11.3
+    container_name: newsroom-coral
+    restart: unless-stopped
+    depends_on:
+      coral-mongo:
+        condition: service_healthy
+      coral-redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      MONGODB_URI: mongodb://coral-mongo:27017/coral
+      REDIS_URI: redis://coral-redis:6379
+      SIGNING_SECRET: local-dev-signing-secret-change-me
+      ENCRYPTION_SECRET: local-dev-encryption-secret-change-me
+      # OIDC — reader realm (staff realm has NO coral client by design).
+      AUTHENTICATION_PROVIDER: oidc
+      OIDC_NAME: Keycloak
+      OIDC_ISSUER: http://localhost:8080/realms/reader
+      OIDC_CLIENT_ID: coral
+      OIDC_CLIENT_SECRET: coral-dev-secret-change-me
+      OIDC_SCOPES: openid profile email
+      # Turnstile (Cloudflare test keys — replace in production).
+      TURNSTILE_SITEKEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET: 1x0000000000000000000000000000000AA
+      STATIC_URI: http://localhost:3000/
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    networks: [newsroom]
+    profiles:
+      # Coral image + first-boot wizard is heavy; enable when integrating (Phase 9):
+      #   docker compose --profile coral up -d
+      - coral
+
+networks:
+  newsroom:
+    name: newsroom-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  opensearch_data:
+  coral_mongo_data:

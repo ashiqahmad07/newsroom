@@ -1,0 +1,11 @@
+{
+  "extends": ["@newsroom/config/tsconfig.base.json"],
+  "compilerOptions": {
+    "rootDir": "gen/ts",
+    "outDir": "dist",
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["gen/ts/**/*.ts"]
+}

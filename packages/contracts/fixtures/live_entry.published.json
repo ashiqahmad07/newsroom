@@ -1,0 +1,21 @@
+{
+  "eventId": "101",
+  "eventType": "live_entry.published",
+  "eventVersion": 1,
+  "occurredAt": "2026-07-14T09:00:00.000Z",
+  "publicationId": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "storyId": "22222222-2222-4222-8222-222222222222",
+    "entryId": "33333333-3333-4333-8333-333333333333",
+    "seq": 7,
+    "pinned": false,
+    "keyEvent": true,
+    "publishedAt": "2026-07-14T09:00:00.000Z",
+    "cacheTags": [
+      "story:22222222-2222-4222-8222-222222222222",
+      "live:22222222-2222-4222-8222-222222222222",
+      "publication:00000000-0000-4000-8000-000000000001"
+    ],
+    "slug": "election-night-live"
+  }
+}

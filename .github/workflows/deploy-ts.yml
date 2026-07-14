@@ -1,0 +1,76 @@
+name: deploy-ts
+
+on:
+  workflow_run:
+    workflows: ["typescript"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: staging
+        type: choice
+        options: [staging, production]
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  build-push:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    strategy:
+      matrix:
+        include:
+          - app: editorial-core
+            file: apps/editorial-core/Dockerfile
+          - app: site
+            file: apps/site/Dockerfile
+          - app: admin
+            file: apps/admin/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build & push ${{ matrix.app }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/newsroom-${{ matrix.app }}:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/newsroom-${{ matrix.app }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy lane (TS)
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          if [ -z "$KUBECONFIG_B64" ]; then
+            echo "KUBECONFIG_B64 not set — image push only"
+            exit 0
+          fi
+          echo "$KUBECONFIG_B64" | base64 -d > $HOME/.kube/config
+          OWNER="${{ github.repository_owner }}"
+          SHA="${{ github.sha }}"
+          for app in editorial-core site admin; do
+            kubectl -n newsroom set image deploy/${app} ${app}=ghcr.io/${OWNER}/newsroom-${app}:sha-${SHA}
+            kubectl -n newsroom rollout status deploy/${app} --timeout=180s
+          done

@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://json.schemastore.org/buf.gen.json
+version: v2
+clean: true
+plugins:
+  # TypeScript (Buf ES / Protobuf-ES)
+  - local: protoc-gen-es
+    out: gen/ts
+    opt:
+      - target=ts
+      - import_extension=.js
+  # Go — import path comes from option go_package in .proto files
+  - remote: buf.build/protocolbuffers/go:v1.36.6
+    out: gen/go
+    opt:
+      - paths=source_relative

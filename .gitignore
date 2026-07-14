@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+.turbo/
+*.tsbuildinfo
+
+# Generated (committed for Go module stability; regenerate with pnpm generate)
+# packages/contracts/gen/ is tracked — regenerating must not leave the tree dirty in CI
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+.coral-api-token
+.dev-staff-sub.txt
+.dev-staff-token.txt
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Logs & coverage
+logs/
+*.log
+coverage/
+.nyc_output/
+
+# Go
+**/bin/
+*.exe
+*.test
+*.out
+vendor/
+
+# Local tooling
+.tools/
+*.msi
+*.zip
+
+# Drizzle
+apps/editorial-core/drizzle/meta/*_snapshot.json
+
+# Docker volumes (if bound locally)
+infra/.data/
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/terraform.tfvars
+infra/terraform/.terraform.lock.hcl
+
+# Uploads / media local
+uploads/

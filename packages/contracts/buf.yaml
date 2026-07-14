@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://json.schemastore.org/buf.json
+version: v2
+modules:
+  - path: proto
+    name: buf.build/newsroom/contracts
+deps:
+  - buf.build/protocolbuffers/wellknowntypes
+lint:
+  use:
+    - STANDARD
+  except:
+    - PACKAGE_VERSION_SUFFIX
+breaking:
+  use:
+    - FILE

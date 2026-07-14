@@ -1,0 +1,57 @@
+name: typescript
+
+on:
+  push:
+    branches: [main, "phase-*"]
+  pull_request:
+
+concurrency:
+  group: ts-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & typecheck (TS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.54.0
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint protobuf
+        run: pnpm --filter @newsroom/contracts lint
+
+      - name: Generate contracts
+        run: pnpm generate
+
+      - name: Contracts dirty check
+        run: |
+          git add packages/contracts/gen || true
+          if ! git diff --cached --quiet -- packages/contracts/gen; then
+            echo "Generated contracts are dirty — run pnpm generate and commit."
+            git diff --cached -- packages/contracts/gen
+            exit 1
+          fi
+          git reset HEAD packages/contracts/gen >/dev/null 2>&1 || true
+
+      - name: Architecture boundaries
+        run: pnpm --filter @newsroom/editorial-core lint:arch
+
+      - name: Typecheck & build
+        run: pnpm turbo run typecheck build --filter=./apps/* --filter=./packages/*

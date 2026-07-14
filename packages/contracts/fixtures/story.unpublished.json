@@ -1,0 +1,23 @@
+{
+  "eventId": "43",
+  "eventType": "story.unpublished",
+  "eventVersion": 1,
+  "occurredAt": "2026-07-14T09:00:00.000Z",
+  "publicationId": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "storyId": "11111111-1111-4111-8111-111111111111",
+    "slug": "review-of-dune",
+    "contentTypeSlug": "movie-review",
+    "contentTypeVersion": 1,
+    "headline": "Review of Dune",
+    "primarySectionId": "",
+    "publishedAt": "2026-07-14T09:00:00.000Z",
+    "unpublishedAt": "2026-07-14T09:00:00.000Z",
+    "reason": "legal",
+    "cacheTags": [
+      "story:11111111-1111-4111-8111-111111111111",
+      "publication:00000000-0000-4000-8000-000000000001"
+    ],
+    "commentsEnabled": false
+  }
+}

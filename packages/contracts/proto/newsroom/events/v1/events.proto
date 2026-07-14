@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package newsroom.events.v1;
+
+option go_package = "github.com/antigravity/newsroom/packages/contracts/gen/go/newsroom/events/v1;eventsv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Fired when a story first becomes publicly readable.
+message StoryPublished {
+  string story_id = 1;
+  string slug = 2;
+  string content_type_slug = 3;
+  int32 content_type_version = 4;
+  string headline = 5;
+  string primary_section_id = 6; // uuid, optional empty
+  google.protobuf.Timestamp published_at = 7;
+  // Cache tags the purge worker must invalidate (story:{id}, section:{id}, …).
+  repeated string cache_tags = 8;
+  bool comments_enabled = 9;
+}
+
+// Fired on subsequent editorial updates to an already-published story
+// (headline edit, body correction, related stories, etc.).
+message StoryUpdated {
+  string story_id = 1;
+  string slug = 2;
+  google.protobuf.Timestamp updated_at = 3;
+  repeated string cache_tags = 4;
+  // Fields that changed — consumers may use for partial reindex / warm.
+  repeated string changed_fields = 5;
+}
+
+// Fired when a published story is taken offline (unpublish / kill switch).
+message StoryUnpublished {
+  string story_id = 1;
+  string slug = 2;
+  google.protobuf.Timestamp unpublished_at = 3;
+  repeated string cache_tags = 4;
+  string reason = 5;
+}
+
+// Fired when a live-blog entry is published onto its container story.
+message LiveEntryPublished {
+  string story_id = 1;
+  string entry_id = 2;
+  int64 seq = 3; // polling cursor
+  bool pinned = 4;
+  bool key_event = 5;
+  google.protobuf.Timestamp published_at = 6;
+  repeated string cache_tags = 7;
+}
+
+// Fired when a breaking / flash / developing alert goes live.
+// Pipeline order (locked): edge purge → cache-warm target → THEN push fan-out.
+// Idempotency key for push = alert_id.
+message AlertPublished {
+  string alert_id = 1;
+  string headline = 2;
+  string level = 3; // flash | breaking | developing
+  string url = 4;   // optional target; may be empty before a story exists
+  google.protobuf.Timestamp starts_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  repeated string cache_tags = 7;
+}
+
+// Fired when a curation collection (homepage tray, section front, nested
+// collection) changes membership, order, or associated_metadata.
+message CollectionUpdated {
+  string collection_id = 1;
+  string slug = 2;
+  google.protobuf.Timestamp updated_at = 3;
+  repeated string cache_tags = 4;
+}
+
+// Fired when media orchestration finishes and the asset is ready for delivery
+// (CF Images / Stream ids populated; status = ready).
+message AssetReady {
+  string asset_id = 1;
+  string kind = 2; // image | video | audio | file
+  string storage_key = 3;
+  string cf_images_id = 4;
+  string cf_stream_id = 5;
+  google.protobuf.Timestamp ready_at = 6;
+}

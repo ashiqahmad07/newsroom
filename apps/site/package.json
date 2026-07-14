@@ -1,0 +1,27 @@
+{
+  "name": "@newsroom/site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Public news site — Next.js (scaffold; Phase 5)",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "clean": "rimraf .next"
+  },
+  "dependencies": {
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@newsroom/config": "workspace:*",
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.8.3"
+  }
+}

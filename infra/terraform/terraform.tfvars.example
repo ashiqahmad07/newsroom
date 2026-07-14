@@ -1,0 +1,7 @@
+do_token      = "dop_v1_REPLACE_ME"
+project_name = "newsroom"
+region       = "sgp1"
+environment  = "staging"
+k8s_node_size  = "s-4vcpu-8gb"
+k8s_node_count = 3
+db_size        = "db-s-2vcpu-4gb"

@@ -1,0 +1,45 @@
+{
+  "name": "@newsroom/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Protobuf event contracts — single source of truth for TS and Go",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./gen/ts/index.ts",
+      "import": "./gen/ts/index.ts"
+    },
+    "./events/v1/*": {
+      "types": "./gen/ts/newsroom/events/v1/*",
+      "import": "./gen/ts/newsroom/events/v1/*"
+    }
+  },
+  "files": [
+    "proto",
+    "gen/ts",
+    "gen/go",
+    "buf.yaml",
+    "buf.gen.yaml"
+  ],
+  "scripts": {
+    "generate": "buf dep update && buf generate && node ./scripts/write-ts-barrel.mjs && node ./scripts/ensure-go-mod.mjs",
+    "lint": "buf lint && node ./scripts/lint-delivery-routes.mjs",
+    "breaking": "buf breaking --against '.git#branch=main,subdir=packages/contracts'",
+    "build": "pnpm generate",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/envelope.test.mjs",
+    "clean": "rimraf gen/ts gen/go/newsroom"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.5.1"
+  },
+  "devDependencies": {
+    "@newsroom/config": "workspace:*",
+    "@bufbuild/buf": "^1.54.0",
+    "@bufbuild/protoc-gen-es": "^2.5.1",
+    "@types/node": "^22.15.21",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.8.3",
+    "yaml": "^2.8.0"
+  }
+}

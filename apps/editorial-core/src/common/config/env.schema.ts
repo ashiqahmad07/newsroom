@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default("postgres://newsroom:newsroom@localhost:5432/newsroom?sslmode=disable"),
+  KEYCLOAK_URL: z.string().url().default("http://localhost:8080"),
+  KEYCLOAK_REALM_STAFF: z.string().min(1).default("staff"),
+  KEYCLOAK_CLIENT_ID: z.string().min(1).default("editorial-core"),
+  DEFAULT_PUBLICATION_ID: z
+    .string()
+    .uuid()
+    .default("00000000-0000-4000-8000-000000000001"),
+  REDIS_URL: z.string().min(1).default("redis://localhost:6379/0"),
+  CORS_ORIGINS: z.string().default("http://localhost:5173"),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function validateEnv(config: Record<string, unknown>): Env {
+  const parsed = envSchema.safeParse(config);
+  if (!parsed.success) {
+    const message = parsed.error.issues
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ");
+    throw new Error(`Invalid environment: ${message}`);
+  }
+  return parsed.data;
+}

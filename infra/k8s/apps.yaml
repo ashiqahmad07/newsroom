@@ -1,0 +1,243 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: newsroom
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: newsroom-config
+  namespace: newsroom
+data:
+  DEFAULT_PUBLICATION_ID: "00000000-0000-4000-8000-000000000001"
+  CDN_BASE_URL: "https://cdn.newsroom.example"
+  OPENSEARCH_URL: "http://opensearch.newsroom.svc:9200"
+  OTEL_SERVICE_NAMESPACE: "newsroom"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability.svc:4318"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: delivery
+  namespace: newsroom
+  labels: { app: delivery, lane: go }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: delivery }
+  template:
+    metadata:
+      labels: { app: delivery, lane: go }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: delivery
+          image: ghcr.io/antigravity/newsroom-delivery:latest
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef: { name: newsroom-config }
+            - secretRef: { name: newsroom-secrets }
+          env:
+            - name: DELIVERY_ADDR
+              value: ":8081"
+            - name: OTEL_SERVICE_NAME
+              value: delivery
+          readinessProbe:
+            httpGet: { path: /health, port: 8081 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8081 }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: delivery
+  namespace: newsroom
+spec:
+  selector: { app: delivery }
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workers
+  namespace: newsroom
+  labels: { app: workers, lane: go }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: workers }
+  template:
+    metadata:
+      labels: { app: workers, lane: go }
+    spec:
+      containers:
+        - name: workers
+          image: ghcr.io/antigravity/newsroom-workers:latest
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - configMapRef: { name: newsroom-config }
+            - secretRef: { name: newsroom-secrets }
+          env:
+            - name: WORKERS_ADDR
+              value: ":8082"
+            - name: DELIVERY_PURGE_URL
+              value: "http://delivery.newsroom.svc:8081/internal/v1/purge-tags"
+            - name: OTEL_SERVICE_NAME
+              value: workers
+          readinessProbe:
+            httpGet: { path: /health, port: 8082 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "1", memory: "1Gi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: editorial-core
+  namespace: newsroom
+  labels: { app: editorial-core, lane: ts }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: editorial-core }
+  template:
+    metadata:
+      labels: { app: editorial-core, lane: ts }
+    spec:
+      containers:
+        - name: editorial-core
+          image: ghcr.io/antigravity/newsroom-editorial-core:latest
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - configMapRef: { name: newsroom-config }
+            - secretRef: { name: newsroom-secrets }
+          env:
+            - name: PORT
+              value: "4000"
+            - name: OTEL_SERVICE_NAME
+              value: editorial-core
+          readinessProbe:
+            httpGet: { path: /api/v1/health, port: 4000 }
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "1", memory: "1Gi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: editorial-core
+  namespace: newsroom
+spec:
+  selector: { app: editorial-core }
+  ports:
+    - port: 4000
+      targetPort: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: site
+  namespace: newsroom
+  labels: { app: site, lane: ts }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: site }
+  template:
+    metadata:
+      labels: { app: site, lane: ts }
+    spec:
+      containers:
+        - name: site
+          image: ghcr.io/antigravity/newsroom-site:latest
+          ports:
+            - containerPort: 3001
+          env:
+            - name: DELIVERY_API_URL
+              value: "http://delivery.newsroom.svc:8081"
+            - name: NEXT_PUBLIC_CORAL_URL
+              value: "https://comments.newsroom.example"
+          readinessProbe:
+            httpGet: { path: /, port: 3001 }
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin
+  namespace: newsroom
+  labels: { app: admin, lane: ts }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: admin }
+  template:
+    metadata:
+      labels: { app: admin, lane: ts }
+    spec:
+      containers:
+        - name: admin
+          image: ghcr.io/antigravity/newsroom-admin:latest
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: { path: /healthz, port: 80 }
+---
+# Keycloak + Coral — pinned images; own PVCs. Fork Coral at v9.11.3.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: newsroom
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: keycloak }
+  template:
+    metadata:
+      labels: { app: keycloak }
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.2.4
+          args: ["start", "--http-port=8080", "--hostname-strict=false", "--proxy-headers=xforwarded"]
+          envFrom:
+            - secretRef: { name: keycloak-secrets }
+          ports:
+            - containerPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coral
+  namespace: newsroom
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: coral }
+  template:
+    metadata:
+      labels: { app: coral }
+    spec:
+      containers:
+        - name: coral
+          image: coralproject/talk:9.11.3
+          envFrom:
+            - secretRef: { name: coral-secrets }
+          ports:
+            - containerPort: 3000

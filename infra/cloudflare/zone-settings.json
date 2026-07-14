@@ -1,0 +1,58 @@
+{
+  "description": "Newsroom Cloudflare zone settings (document + apply via API/Terraform CF provider)",
+  "cache": {
+    "rules": [
+      {
+        "description": "Cache published Delivery JSON by Cache-Tag",
+        "expression": "(http.request.uri.path matches \"^/api/v1/(stories|collections|alerts)\")",
+        "action": "set_cache_settings",
+        "action_parameters": {
+          "cache": true,
+          "edge_ttl": { "mode": "override", "default": 120 },
+          "browser_ttl": { "mode": "override", "default": 30 }
+        }
+      },
+      {
+        "description": "Bypass admin + Editorial Core",
+        "expression": "(http.host eq \"admin.newsroom.example\")",
+        "action": "bypass_cache"
+      }
+    ],
+    "purge": {
+      "preferred": "cache_tag",
+      "fallback": "url_list",
+      "note": "Cache-Tag purge is Enterprise-only; workers fall back to URL lists from outbox cacheTags"
+    }
+  },
+  "waf": {
+    "managed_ruleset": "cloudflare_managed",
+    "rate_limiting": [
+      {
+        "description": "Delivery API abuse throttle",
+        "expression": "(http.request.uri.path matches \"^/api/v1/\")",
+        "period": 10,
+        "requests_per_period": 200,
+        "action": "managed_challenge"
+      }
+    ]
+  },
+  "access": {
+    "applications": [
+      {
+        "name": "Newsroom Admin",
+        "domain": "admin.newsroom.example",
+        "policies": ["staff-email-domain"],
+        "note": "Zero Trust Access — staff only; Coral/readers never here"
+      }
+    ]
+  },
+  "turnstile": {
+    "widget": "comments",
+    "note": "Site keys wired into Coral compose env"
+  },
+  "media": {
+    "r2_bucket": "newsroom-media",
+    "images": true,
+    "stream": true
+  }
+}

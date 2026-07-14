@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Newsroom Delivery API
+  version: 1.0.0
+  description: |
+    Public read-only API for web and mobile clients.
+    Conventions: 09-delivery-api-conventions.md
+servers:
+  - url: http://localhost:8081
+    description: Local development
+paths:
+  /api/v1/stories/{slug}:
+    get:
+      operationId: getStoryBySlug
+      summary: Full published story with resolved body refs
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Story payload
+        "301":
+          description: Slug redirect
+        "404":
+          description: Not found (problem+json)
+  /api/v1/stories/{slug}/entries:
+    get:
+      operationId: getLiveEntries
+      summary: Live-blog entries after cursor
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: after
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            maximum: 50
+      responses:
+        "200":
+          description: Entry delta
+  /api/v1/collections/{slug}:
+    get:
+      operationId: getCollection
+      summary: Collection tree with layouts and limits applied
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: depth
+          in: query
+          schema:
+            type: integer
+            maximum: 10
+      responses:
+        "200":
+          description: Collection tree
+  /api/v1/alerts:
+    get:
+      operationId: getAlerts
+      summary: Currently-live breaking alerts
+      responses:
+        "200":
+          description: Alert list
+  /api/v1/sections/{slug}/stories:
+    get:
+      operationId: listSectionStories
+      summary: Section archive (cursor-paginated) — Phase 8+
+      responses:
+        "501":
+          description: Not implemented
+  /api/v1/tags/{slug}/stories:
+    get:
+      operationId: listTagStories
+      summary: Tag listing — Phase 8+
+      responses:
+        "501":
+          description: Not implemented
+  /api/v1/authors/{slug}:
+    get:
+      operationId: getAuthor
+      summary: Author profile — Phase 8+
+      responses:
+        "501":
+          description: Not implemented
+  /api/v1/search:
+    get:
+      operationId: search
+      summary: Full-text search (OpenSearch-backed)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            maximum: 50
+      responses:
+        "200":
+          description: Search results

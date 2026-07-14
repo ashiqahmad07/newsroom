@@ -1,0 +1,21 @@
+# Cloudflare production config — apply via Wrangler / dashboard / API.
+# Cache-Tag purge requires Enterprise; otherwise workers use URL-purge fallback.
+
+name = "newsroom-edge"
+compatibility_date = "2026-07-01"
+main = "workers/site-flags.js"
+
+[vars]
+DELIVERY_ORIGIN = "https://delivery.internal.newsroom.example"
+SITE_ORIGIN = "https://www.newsroom.example"
+ADMIN_ORIGIN = "https://admin.newsroom.example"
+
+# R2 binding for media origins (configure bucket in dashboard)
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "newsroom-media"
+
+# KV for ephemeral site flags / feature toggles
+[[kv_namespaces]]
+binding = "SITE_FLAGS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

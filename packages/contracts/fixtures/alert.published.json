@@ -1,0 +1,20 @@
+{
+  "eventId": "202",
+  "eventType": "alert.published",
+  "eventVersion": 1,
+  "occurredAt": "2026-07-14T09:05:00.000Z",
+  "publicationId": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "alertId": "44444444-4444-4444-8444-444444444444",
+    "headline": "Breaking: major development",
+    "level": "breaking",
+    "url": "/stories/major-development",
+    "startsAt": "2026-07-14T09:05:00.000Z",
+    "expiresAt": null,
+    "cacheTags": [
+      "alerts",
+      "alert:44444444-4444-4444-8444-444444444444",
+      "publication:00000000-0000-4000-8000-000000000001"
+    ]
+  }
+}
