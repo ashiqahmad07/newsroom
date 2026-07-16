@@ -111,3 +111,18 @@ export const liveEntries = storiesSchema.table("live_entries", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Staff-only editorial notes (threaded). Not Coral / not public. */
+export const storyNotes = storiesSchema.table("story_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storyId: uuid("story_id")
+    .notNull()
+    .references(() => stories.id),
+  publicationId: uuid("publication_id").notNull(),
+  parentId: uuid("parent_id"),
+  body: text("body").notNull(),
+  authorId: uuid("author_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});

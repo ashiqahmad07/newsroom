@@ -397,6 +397,7 @@ Thresholds: p95 alerts/live < 500ms, error rate < 1%
 
 ### 10.7 Runbooks (`ops/runbooks/`)
 - `rollback.md` — image SHA rollback (must be drilled in staging)
+- `staging-deploy.md` — DO token → terraform → k8s → CI → smoke → rollback drill
 - `backup-dr.md` — RPO/RTO + restore drills
 - `breaking-news.md` — purge → warm → push triage
 
@@ -409,7 +410,8 @@ Thresholds: p95 alerts/live < 500ms, error rate < 1%
 - [x] OTel/Grafana scaffolding + Sentry env hooks
 - [x] Breaking-news k6 load test
 - [x] Backups/DR + rollback runbooks
-- [ ] Live prod URL + staging drill of rollback (needs cloud accounts)
+- [x] Staging deploy checklist documented (`ops/runbooks/staging-deploy.md`)
+- [ ] Live staging URL + rollback drill executed (needs DigitalOcean token)
 
 ## Phase 11 — Admin UX (panel completeness)
 
@@ -434,7 +436,7 @@ Not in the original 10-phase wiring — fills `08-newsroom-panel-ux.md` chrome t
 - [x] Workflow kanban surface
 - [x] Drag-and-drop cards + reject-with-note API
 - [x] Full settings/RBAC/staff screens
-- [ ] TipTap slash menu + richer sidebar polish
+- [x] TipTap slash menu + richer sidebar polish
 
 ## Phase 12 — Prove the paper (live publish loop)
 

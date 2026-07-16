@@ -74,6 +74,17 @@ export interface LiveEntry {
   updatedAt: string;
 }
 
+export interface StoryNoteRow {
+  id: string;
+  storyId: string;
+  parentId: string | null;
+  body: string;
+  authorId: string | null;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AlertRow {
   id: string;
   headline: string;

@@ -50,11 +50,17 @@ export class JwtAuthGuard implements CanActivate {
 
   private async verifyToken(token: string): Promise<JWTPayload> {
     const clientId = this.config.get("KEYCLOAK_CLIENT_ID", { infer: true });
+    const accepted = this.config
+      .get("KEYCLOAK_ACCEPTED_CLIENTS", { infer: true })
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allowed = new Set([clientId, ...accepted]);
     try {
       const { payload } = await jwtVerify(token, this.getJwks(), {
         issuer: this.issuer,
       });
-      if (!isAudienceValid(payload, clientId)) {
+      if (!isAudienceValid(payload, allowed)) {
         throw new UnauthorizedException("Invalid token audience");
       }
       return payload;
@@ -67,16 +73,16 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-function isAudienceValid(payload: JWTPayload, clientId: string): boolean {
-  if (payload.azp === clientId) {
+function isAudienceValid(payload: JWTPayload, allowedClients: Set<string>): boolean {
+  if (typeof payload.azp === "string" && allowedClients.has(payload.azp)) {
     return true;
   }
   const aud = payload.aud;
   if (typeof aud === "string") {
-    return aud === clientId || aud === "account";
+    return allowedClients.has(aud) || aud === "account";
   }
   if (Array.isArray(aud)) {
-    return aud.includes(clientId) || aud.includes("account");
+    return aud.some((a) => allowedClients.has(a) || a === "account");
   }
   return false;
 }

@@ -9,7 +9,11 @@ export const envSchema = z.object({
     .default("postgres://newsroom:newsroom@localhost:5432/newsroom?sslmode=disable"),
   KEYCLOAK_URL: z.string().url().default("http://localhost:8080"),
   KEYCLOAK_REALM_STAFF: z.string().min(1).default("staff"),
-  KEYCLOAK_CLIENT_ID: z.string().min(1).default("editorial-core"),
+  KEYCLOAK_CLIENT_ID: z.string().min(1).default("admin-spa"),
+  /** Comma-separated additional accepted client IDs (azp/aud) beyond KEYCLOAK_CLIENT_ID. */
+  KEYCLOAK_ACCEPTED_CLIENTS: z
+    .string()
+    .default("admin-spa,editorial-core"),
   DEFAULT_PUBLICATION_ID: z
     .string()
     .uuid()

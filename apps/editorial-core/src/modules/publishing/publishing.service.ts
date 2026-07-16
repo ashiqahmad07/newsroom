@@ -32,6 +32,7 @@ import type {
   RejectStoryDto,
   SubmitStoryDto,
 } from "./dto/publishing.dto";
+import { StoryNotesService } from "../stories/story-notes.service";
 
 export interface OutboxPayload {
   storyId: string;
@@ -53,6 +54,7 @@ export class PublishingService {
   constructor(
     @Inject(DRIZZLE) private readonly db: AppDatabase,
     private readonly contentTypes: ContentTypesService,
+    private readonly storyNotes: StoryNotesService,
   ) {}
 
   /** draft → review (story.submit) */
@@ -114,7 +116,7 @@ export class PublishingService {
     if (!note) {
       throw new BadRequestException("Reject note is required");
     }
-    return this.transitionStory(storyId, "draft", ctx, {
+    const result = await this.transitionStory(storyId, "draft", ctx, {
       requiredPermission: "story.edit.any",
       checklist: false,
       note,
@@ -122,6 +124,13 @@ export class PublishingService {
       expectFrom: "review",
       writeRejectVersion: true,
     });
+    await this.storyNotes.createSystemNote(
+      storyId,
+      ctx.publicationId,
+      `Rejected: ${note}`,
+      ctx.user.staffUserId,
+    );
+    return result;
   }
 
   private async transitionStory(

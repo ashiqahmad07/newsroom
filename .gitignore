@@ -48,6 +48,8 @@ vendor/
 .tools/
 *.msi
 *.zip
+.run-*.log
+.run-*.err
 
 # Drizzle
 apps/editorial-core/drizzle/meta/*_snapshot.json

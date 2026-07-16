@@ -131,6 +131,22 @@ export const api = {
       body: JSON.stringify({ note }),
     }),
 
+  // Internal notes
+  listStoryNotes: (storyId: string) =>
+    request<import("./types").StoryNoteRow[]>(`/stories/${storyId}/notes`),
+  createStoryNote: (storyId: string, body: string, parentId?: string) =>
+    request<import("./types").StoryNoteRow>(`/stories/${storyId}/notes`, {
+      method: "POST",
+      body: JSON.stringify({ body, parentId }),
+    }),
+  updateStoryNote: (storyId: string, noteId: string, body: string) =>
+    request(`/stories/${storyId}/notes/${noteId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ body }),
+    }),
+  deleteStoryNote: (storyId: string, noteId: string) =>
+    request(`/stories/${storyId}/notes/${noteId}`, { method: "DELETE" }),
+
   // Live blog
   listLiveEntries: (storyId: string) =>
     request<import("./types").LiveEntry[]>(`/stories/${storyId}/entries`),
