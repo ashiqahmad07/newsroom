@@ -31,12 +31,10 @@ func (r *BodyResolver) Resolve(ctx context.Context, body json.RawMessage) (json.
 func (r *BodyResolver) walkNode(ctx context.Context, node map[string]any) {
 	if attrs, ok := node["attrs"].(map[string]any); ok {
 		if assetID, ok := attrs["assetId"].(string); ok && assetID != "" {
-			url := r.cdnBaseURL + "/assets/" + assetID
+			url := AssetDeliveryURL(r.cdnBaseURL, &store.AssetDeliveryRow{ID: assetID})
 			if r.store != nil {
 				if asset, err := r.store.GetAsset(ctx, assetID); err == nil && asset != nil {
-					if asset.CfImagesID != nil && *asset.CfImagesID != "" {
-						url = r.cdnBaseURL + "/cdn/images/" + *asset.CfImagesID
-					}
+					url = AssetDeliveryURL(r.cdnBaseURL, asset)
 				}
 			}
 			attrs["resolvedUrl"] = url

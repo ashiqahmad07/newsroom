@@ -44,6 +44,9 @@ export interface StoryRow {
   contentTypeId: string;
   contentTypeVersion: number;
   updatedAt: string;
+  sourceName?: string | null;
+  sourceRef?: string | null;
+  sourceUrl?: string | null;
 }
 
 export interface StoryDetail {

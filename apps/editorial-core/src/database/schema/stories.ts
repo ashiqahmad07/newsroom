@@ -55,6 +55,9 @@ export const stories = storiesSchema.table("stories", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  sourceName: text("source_name"),
+  sourceRef: text("source_ref"),
+  sourceUrl: text("source_url"),
 });
 
 export const storyVersions = storiesSchema.table("story_versions", {

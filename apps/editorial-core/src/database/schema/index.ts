@@ -2,6 +2,7 @@ export * from "./core";
 export * from "./staff";
 export * from "./audit";
 export * from "./stories";
+export * from "./syndication";
 export * from "./publishing";
 export * from "./workflow";
 export * from "./curation";

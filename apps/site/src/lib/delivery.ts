@@ -14,6 +14,10 @@ export type StoryTeaser = {
   headline: string;
   slug: string;
   publishedAt?: string | null;
+  heroImageUrl?: string | null;
+  heroImage?: { url?: string | null } | null;
+  dek?: string | null;
+  summary?: string | null;
 };
 
 export type CollectionItem = {
@@ -55,7 +59,7 @@ export type ProseNode = {
   attrs?: Record<string, unknown>;
   content?: ProseNode[];
   text?: string;
-  marks?: { type: string }[];
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
 };
 
 export type Alert = {
@@ -68,13 +72,16 @@ export type Alert = {
 export async function fetchCollection(
   slug: string,
   depth = 3,
+  opts?: { noStore?: boolean },
 ): Promise<CollectionTree | null> {
   try {
     const tags = [`collection:${slug}`];
     if (slug === "home") tags.push("homepage");
     const res = await fetch(
       `${deliveryBaseUrl()}/api/v1/collections/${encodeURIComponent(slug)}?depth=${depth}`,
-      { next: { revalidate: 120, tags } },
+      opts?.noStore
+        ? { cache: "no-store" }
+        : { next: { revalidate: 120, tags } },
     );
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`collection ${slug}: ${res.status}`);
@@ -118,6 +125,24 @@ export type SearchResult = {
   snippet: string;
   publishedAt?: string;
 };
+
+export async function fetchSectionStories(
+  slug: string,
+  limit = 24,
+): Promise<StoryTeaser[]> {
+  try {
+    const res = await fetch(
+      `${deliveryBaseUrl()}/api/v1/sections/${encodeURIComponent(slug)}/stories?limit=${limit}`,
+      { cache: "no-store" },
+    );
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error(`section ${slug}: ${res.status}`);
+    const data = (await res.json()) as { stories?: StoryTeaser[] };
+    return data.stories ?? [];
+  } catch {
+    return [];
+  }
+}
 
 export async function fetchSearch(
   q: string,

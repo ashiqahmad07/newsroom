@@ -32,14 +32,13 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "alert.create",
     "collection.edit",
     "media.upload",
+    "syndication.fetch",
   ],
   editor: [
     "story.create",
     "story.edit.own",
     "story.edit.any",
     "story.submit",
-    "story.publish",
-    "story.unpublish",
     "story.schedule",
     "story.delete",
     "liveblog.write",
@@ -50,6 +49,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "media.manage",
     "taxonomy.manage",
     "audit.view",
+    "syndication.fetch",
   ],
   curator: [
     "alert.create",
@@ -78,6 +78,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "redirects.manage",
     "settings.manage",
     "audit.view",
+    "syndication.fetch",
+    "story.approve.syndicated",
   ],
 };
 

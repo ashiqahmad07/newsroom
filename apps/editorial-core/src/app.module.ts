@@ -14,6 +14,7 @@ import { MediaModule } from "./modules/media";
 import { PublishingModule } from "./modules/publishing";
 import { StaffModule } from "./modules/staff";
 import { StoriesModule } from "./modules/stories";
+import { SyndicationModule } from "./modules/syndication/syndication.module";
 import { TaxonomyModule } from "./modules/taxonomy";
 import { WorkflowModule } from "./modules/workflow";
 
@@ -37,6 +38,7 @@ import { WorkflowModule } from "./modules/workflow";
     PublishingModule,
     StaffModule,
     AuditFeatureModule,
+    SyndicationModule,
   ],
   controllers: [HealthController],
 })

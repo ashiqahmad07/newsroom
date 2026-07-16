@@ -38,15 +38,21 @@ export function LiveBlogPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState<Record<string, unknown>>(EMPTY_DOC);
   const [liveEnded, setLiveEnded] = useState(false);
+  const [headline, setHeadline] = useState("");
+  const [seo, setSeo] = useState<Record<string, unknown>>({});
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [list, pres] = await Promise.all([
+    const [list, pres, story] = await Promise.all([
       api.listLiveEntries(id),
       api.livePresence(id),
+      api.getStory(id),
     ]);
     setEntries(list);
     setPresence(pres.editors.map((e) => e.displayName));
+    setHeadline(story.story.headline);
+    setSeo(story.story.seo ?? {});
+    setLiveEnded(story.story.seo?.liveEnded === true);
   }, [id]);
 
   useEffect(() => {
@@ -65,6 +71,23 @@ export function LiveBlogPage() {
     () => entries.filter((e) => e.status !== "draft"),
     [entries],
   );
+
+  async function toggleLiveEnded() {
+    if (!id) return;
+    const next = !liveEnded;
+    const nextSeo = { ...seo, liveEnded: next };
+    setBusy(true);
+    setError(null);
+    try {
+      await api.autosaveStory(id, { seo: nextSeo });
+      setSeo(nextSeo);
+      setLiveEnded(next);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function saveEntry(publish: boolean) {
     if (!id || isEmptyDoc(draft) || liveEnded) return;
@@ -142,6 +165,7 @@ export function LiveBlogPage() {
             ← Story editor
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">Live blog</h1>
+          <p className="mt-1 text-sm text-zinc-600">{headline || "Untitled"}</p>
           <p className="mt-1 text-xs text-zinc-500">
             Auto-refreshes every 8s · TipTap composer · draft then publish
           </p>
@@ -161,8 +185,9 @@ export function LiveBlogPage() {
           )}
           <button
             type="button"
-            onClick={() => setLiveEnded((v) => !v)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+            disabled={busy}
+            onClick={() => void toggleLiveEnded()}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-40 ${
               liveEnded
                 ? "border-zinc-300 bg-zinc-100 text-zinc-700"
                 : "border-red-300 text-red-700 hover:bg-red-50"
@@ -175,8 +200,7 @@ export function LiveBlogPage() {
 
       {liveEnded && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Live blog marked ended — new entries blocked in this session. Existing
-          timeline still editable.
+          Live blog ended — saved on the story. New entries blocked until you resume.
         </p>
       )}
 

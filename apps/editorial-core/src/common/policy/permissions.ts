@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   "redirects.manage",
   "settings.manage",
   "audit.view",
+  "syndication.fetch",
+  "story.approve.syndicated",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -16,16 +16,17 @@ import (
 )
 
 type API struct {
-	store        *store.Store
-	body         *resolve.BodyResolver
-	tree         *resolve.TreeResolver
-	purge        *purge.Registry
-	search       *search.Client
-	cacheSMaxAge int
+	store           *store.Store
+	body            *resolve.BodyResolver
+	tree            *resolve.TreeResolver
+	purge           *purge.Registry
+	search          *search.Client
+	cacheSMaxAge    int
+	mediaUploadDir  string
 }
 
-func NewAPI(s *store.Store, body *resolve.BodyResolver, tree *resolve.TreeResolver, pr *purge.Registry, sc *search.Client, sMaxAge int) *API {
-	return &API{store: s, body: body, tree: tree, purge: pr, search: sc, cacheSMaxAge: sMaxAge}
+func NewAPI(s *store.Store, body *resolve.BodyResolver, tree *resolve.TreeResolver, pr *purge.Registry, sc *search.Client, sMaxAge int, mediaUploadDir string) *API {
+	return &API{store: s, body: body, tree: tree, purge: pr, search: sc, cacheSMaxAge: sMaxAge, mediaUploadDir: mediaUploadDir}
 }
 
 func (a *API) GetStory(w http.ResponseWriter, r *http.Request) {

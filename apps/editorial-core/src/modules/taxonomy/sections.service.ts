@@ -47,6 +47,21 @@ export class SectionsService {
     const landingSlug = `section-${dto.slug.trim()}`;
 
     return this.db.transaction(async (tx) => {
+      const [section] = await tx
+        .insert(sections)
+        .values({
+          publicationId: ctx.publicationId,
+          slug: dto.slug.trim(),
+          name: dto.name.trim(),
+          description: dto.description ?? null,
+          parentId: dto.parentId ?? null,
+        })
+        .returning();
+
+      if (!section) {
+        throw new NotFoundException("Failed to create section");
+      }
+
       const [existingLanding] = await tx
         .select()
         .from(collections)
@@ -66,26 +81,25 @@ export class SectionsService {
             publicationId: ctx.publicationId,
             slug: landingSlug,
             name: `${dto.name.trim()} front`,
-            type: "manual",
+            type: "automated",
+            rules: {
+              sectionId: section.id,
+              sort: "publishedAt",
+              limit: 24,
+            },
             metadata: { source: "section-landing", sectionSlug: dto.slug },
           })
           .returning();
         landingId = created?.id;
       }
 
-      const [section] = await tx
-        .insert(sections)
-        .values({
-          publicationId: ctx.publicationId,
-          slug: dto.slug.trim(),
-          name: dto.name.trim(),
-          description: dto.description ?? null,
-          parentId: dto.parentId ?? null,
-          landingCollectionId: landingId ?? null,
-        })
+      const [linked] = await tx
+        .update(sections)
+        .set({ landingCollectionId: landingId ?? null })
+        .where(eq(sections.id, section.id))
         .returning();
 
-      return { section, landingCollectionId: landingId };
+      return { section: linked ?? section, landingCollectionId: landingId };
     });
   }
 

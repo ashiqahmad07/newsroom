@@ -45,10 +45,10 @@ func main() {
 
 	st := store.New(pool, cfg.DefaultPublication)
 	body := resolve.NewBodyResolver(st, cfg.CDNBaseURL)
-	tree := resolve.NewTreeResolver(st)
+	tree := resolve.NewTreeResolver(st, cfg.CDNBaseURL)
 	pr := purge.NewRegistry()
 	sc := search.NewClient()
-	api := handlers.NewAPI(st, body, tree, pr, sc, cfg.CacheSMaxAge)
+	api := handlers.NewAPI(st, body, tree, pr, sc, cfg.CacheSMaxAge, cfg.MediaUploadDir)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           server.New(api).Handler(),

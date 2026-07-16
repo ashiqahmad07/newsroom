@@ -78,7 +78,7 @@ func (s *Store) GetStoryBySlug(ctx context.Context, slug string) (*StoryRow, err
 
 func (s *Store) GetStoryTeaser(ctx context.Context, storyID string) (*StoryTeaser, error) {
 	row := s.pool.QueryRow(ctx, `
-		SELECT id, headline, slug, published_at
+		SELECT id, headline, slug, published_at, seo, custom_fields
 		FROM stories.stories
 		WHERE id = $1
 		  AND publication_id = $2
@@ -89,7 +89,7 @@ func (s *Store) GetStoryTeaser(ctx context.Context, storyID string) (*StoryTease
 	`, storyID, s.publicationID)
 
 	var t StoryTeaser
-	err := row.Scan(&t.ID, &t.Headline, &t.Slug, &t.PublishedAt)
+	err := row.Scan(&t.ID, &t.Headline, &t.Slug, &t.PublishedAt, &t.SEO, &t.CustomFields)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -144,10 +144,12 @@ func (s *Store) ResolveRedirect(ctx context.Context, slug string) (*RedirectRow,
 }
 
 type StoryTeaser struct {
-	ID          string
-	Headline    string
-	Slug        string
-	PublishedAt *time.Time
+	ID           string
+	Headline     string
+	Slug         string
+	PublishedAt  *time.Time
+	SEO          json.RawMessage
+	CustomFields json.RawMessage
 }
 
 func (s *Store) GetStoryTeasers(ctx context.Context, ids []string) (map[string]StoryTeaser, error) {
@@ -155,7 +157,7 @@ func (s *Store) GetStoryTeasers(ctx context.Context, ids []string) (map[string]S
 		return map[string]StoryTeaser{}, nil
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, headline, slug, published_at
+		SELECT id, headline, slug, published_at, seo, custom_fields
 		FROM stories.stories
 		WHERE publication_id = $1
 		  AND id = ANY($2::uuid[])
@@ -172,7 +174,7 @@ func (s *Store) GetStoryTeasers(ctx context.Context, ids []string) (map[string]S
 	out := make(map[string]StoryTeaser, len(ids))
 	for rows.Next() {
 		var t StoryTeaser
-		if err := rows.Scan(&t.ID, &t.Headline, &t.Slug, &t.PublishedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Headline, &t.Slug, &t.PublishedAt, &t.SEO, &t.CustomFields); err != nil {
 			return nil, err
 		}
 		out[t.ID] = t

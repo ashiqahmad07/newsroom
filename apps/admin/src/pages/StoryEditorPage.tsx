@@ -4,6 +4,7 @@ import { CustomFieldsForm } from "../components/CustomFieldsForm";
 import { InternalNotesRail } from "../components/InternalNotesRail";
 import { StoryBodyEditor } from "../components/StoryBodyEditor";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth-context";
 import type { StoryDetail } from "../lib/types";
 
 const STATUS_LABELS: Record<string, { label: string; tone: string }> = {
@@ -14,9 +15,12 @@ const STATUS_LABELS: Record<string, { label: string; tone: string }> = {
 
 export function StoryEditorPage() {
   const { id } = useParams<{ id: string }>();
+  const { hasPermission } = useAuth();
   const [detail, setDetail] = useState<StoryDetail | null>(null);
   const [headline, setHeadline] = useState("");
   const [slug, setSlug] = useState("");
+  const [primarySectionId, setPrimarySectionId] = useState<string>("");
+  const [sections, setSections] = useState<import("../lib/types").SectionRow[]>([]);
   const [body, setBody] = useState<Record<string, unknown>>({ type: "doc", content: [] });
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
   const [seo, setSeo] = useState<Record<string, unknown>>({});
@@ -40,10 +44,13 @@ export function StoryEditorPage() {
     setDetail(data);
     setHeadline(data.story.headline);
     setSlug(data.story.slug ?? "");
+    setPrimarySectionId(data.story.primarySectionId ?? "");
     setBody(data.story.body);
     setCustomFields(data.story.customFields);
     setSeo(data.story.seo);
     await api.acquireLock(id).catch(() => undefined);
+    const secs = await api.listSections().catch(() => []);
+    setSections(secs.filter((s) => s.status === "active"));
   }, [id]);
 
   useEffect(() => {
@@ -58,7 +65,14 @@ export function StoryEditorPage() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       void api
-        .autosaveStory(id, { headline, slug, body, customFields, seo })
+        .autosaveStory(id, {
+          headline,
+          slug,
+          body,
+          customFields,
+          seo,
+          primarySectionId: primarySectionId || null,
+        })
         .then(() => {
           setSavedAt(new Date().toLocaleTimeString());
           setDirty(false);
@@ -69,7 +83,7 @@ export function StoryEditorPage() {
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [id, dirty, headline, slug, body, customFields, seo]);
+  }, [id, dirty, headline, slug, body, customFields, seo, primarySectionId]);
 
   function markDirty<T>(setter: (v: T) => void, value: T) {
     setter(value);
@@ -130,6 +144,20 @@ export function StoryEditorPage() {
     }
   }
 
+  async function approveSyndicated() {
+    if (!id) return;
+    setPublishing(true);
+    setError(null);
+    try {
+      await api.approveSyndicatedStory(id);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPublishing(false);
+    }
+  }
+
   async function rejectStory() {
     if (!id) return;
     const note = window.prompt("Reject note (required) — why is this returning to draft?");
@@ -161,6 +189,12 @@ export function StoryEditorPage() {
     tone: "bg-zinc-100 text-zinc-700",
   };
   const metaDesc = String(seo.metaDescription ?? "");
+  const isSyndicated = Boolean(detail.story.sourceName);
+  const canSubmit = hasPermission("story.submit");
+  const canPublish =
+    hasPermission("story.publish") &&
+    (!isSyndicated || hasPermission("story.approve.syndicated"));
+  const canApproveSyndicated = hasPermission("story.approve.syndicated");
   const publicUrl =
     slug && detail.story.status === "published"
       ? `http://localhost:3001/stories/${slug}`
@@ -243,31 +277,54 @@ export function StoryEditorPage() {
             onToggle={() => toggleSection("workflow")}
           >
             <div className="flex flex-wrap gap-2">
-              {detail.story.status === "draft" && (
+              {detail.story.status === "draft" && canSubmit && !isSyndicated && (
                 <ActionButton disabled={publishing} onClick={() => void submitForReview()}>
                   Submit for review
                 </ActionButton>
               )}
-              {detail.story.status === "review" && (
-                <>
-                  <ActionButton primary disabled={publishing} onClick={() => void publishStory()}>
-                    Publish
-                  </ActionButton>
-                  <ActionButton
-                    warn
-                    disabled={publishing}
-                    onClick={() => void rejectStory()}
-                  >
-                    Reject
-                  </ActionButton>
-                </>
+              {detail.story.status === "draft" && isSyndicated && canSubmit && (
+                <ActionButton disabled={publishing} onClick={() => void submitForReview()}>
+                  Submit for admin review
+                </ActionButton>
               )}
-              {detail.story.status === "published" && (
+              {detail.story.status === "draft" && isSyndicated && canApproveSyndicated && (
+                <ActionButton primary disabled={publishing} onClick={() => void approveSyndicated()}>
+                  Approve & publish
+                </ActionButton>
+              )}
+              {detail.story.status === "review" && canPublish && !isSyndicated && (
+                <ActionButton primary disabled={publishing} onClick={() => void publishStory()}>
+                  Publish
+                </ActionButton>
+              )}
+              {detail.story.status === "review" && isSyndicated && canApproveSyndicated && (
+                <ActionButton primary disabled={publishing} onClick={() => void approveSyndicated()}>
+                  Approve & publish
+                </ActionButton>
+              )}
+              {detail.story.status === "review" && (
+                <ActionButton
+                  warn
+                  disabled={publishing}
+                  onClick={() => void rejectStory()}
+                >
+                  Reject
+                </ActionButton>
+              )}
+              {detail.story.status === "published" && hasPermission("story.unpublish") && (
                 <ActionButton danger disabled={publishing} onClick={() => void unpublishStory()}>
                   Unpublish
                 </ActionButton>
               )}
             </div>
+            {isSyndicated && (
+              <p className="mt-2 text-xs text-violet-700">
+                Scraped from {detail.story.sourceName}
+                {canApproveSyndicated
+                  ? " — you can approve and publish."
+                  : " — submit for admin approval when ready."}
+              </p>
+            )}
           </SidebarPanel>
 
           {id && (
@@ -292,6 +349,21 @@ export function StoryEditorPage() {
                 value={slug}
                 onChange={(e) => markDirty(setSlug, e.target.value)}
               />
+            </label>
+            <label className="mt-3 block text-sm">
+              <span className="text-zinc-500">Primary section</span>
+              <select
+                className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm"
+                value={primarySectionId}
+                onChange={(e) => markDirty(setPrimarySectionId, e.target.value)}
+              >
+                <option value="">None</option>
+                {sections.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <p className="mt-2 text-xs text-zinc-400">
               Type v{detail.story.contentTypeVersion} · Updated{" "}

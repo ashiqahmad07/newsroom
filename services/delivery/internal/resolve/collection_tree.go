@@ -24,10 +24,14 @@ type CollectionItem struct {
 }
 
 type StoryPayload struct {
-	ID          string  `json:"id"`
-	Headline    string  `json:"headline"`
-	Slug        string  `json:"slug"`
-	PublishedAt *string `json:"publishedAt,omitempty"`
+	ID           string            `json:"id"`
+	Headline     string            `json:"headline"`
+	Slug         string            `json:"slug"`
+	PublishedAt  *string           `json:"publishedAt,omitempty"`
+	HeroImageURL *string           `json:"heroImageUrl,omitempty"`
+	HeroImage    map[string]string `json:"heroImage,omitempty"`
+	Dek          *string           `json:"dek,omitempty"`
+	Summary      *string           `json:"summary,omitempty"`
 }
 
 type CollectionTree struct {
@@ -39,11 +43,12 @@ type CollectionTree struct {
 }
 
 type TreeResolver struct {
-	store *store.Store
+	store      *store.Store
+	cdnBaseURL string
 }
 
-func NewTreeResolver(s *store.Store) *TreeResolver {
-	return &TreeResolver{store: s}
+func NewTreeResolver(s *store.Store, cdnBaseURL string) *TreeResolver {
+	return &TreeResolver{store: s, cdnBaseURL: cdnBaseURL}
 }
 
 func (tr *TreeResolver) Resolve(ctx context.Context, col *store.CollectionRow, depth int) (*CollectionTree, error) {
@@ -73,7 +78,7 @@ func (tr *TreeResolver) resolveAutomated(ctx context.Context, col *store.Collect
 		items = append(items, CollectionItem{
 			Position: i,
 			ItemType: "story",
-			Story:    teaserToPayload(&t),
+			Story:    tr.enrichStoryPayload(ctx, &t),
 		})
 	}
 	return &CollectionTree{
@@ -118,7 +123,7 @@ func (tr *TreeResolver) resolveItems(
 			if teaser == nil {
 				continue
 			}
-			ci.Story = teaserToPayload(teaser)
+			ci.Story = tr.enrichStoryPayload(ctx, teaser)
 			storyCount++
 
 		case "collection":
@@ -197,13 +202,4 @@ func parseMeta(raw json.RawMessage) ItemMeta {
 		m.Options = map[string]any{}
 	}
 	return m
-}
-
-func teaserToPayload(t *store.StoryTeaser) *StoryPayload {
-	p := &StoryPayload{ID: t.ID, Headline: t.Headline, Slug: t.Slug}
-	if t.PublishedAt != nil {
-		s := t.PublishedAt.UTC().Format("2006-01-02T15:04:05Z")
-		p.PublishedAt = &s
-	}
-	return p
 }

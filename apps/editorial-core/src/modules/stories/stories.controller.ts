@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -16,7 +17,12 @@ import type { RequestContext } from "../../common/auth/auth.types";
 import { PermissionGuard } from "../../common/policy/permission.guard";
 import { RequirePermission } from "../../common/policy/require-permission.decorator";
 import { RequestCtx } from "../../common/policy/request-context.decorator";
-import { AutosaveStoryDto, CreateStoryDto, RollbackStoryDto } from "./dto/stories.dto";
+import {
+  AutosaveStoryDto,
+  BulkDeleteStoriesDto,
+  CreateStoryDto,
+  RollbackStoryDto,
+} from "./dto/stories.dto";
 import { StoriesService } from "./stories.service";
 
 @Controller("stories")
@@ -26,8 +32,12 @@ export class StoriesController {
 
   @Get()
   @RequirePermission("story.edit.own", "story.edit.any")
-  list(@RequestCtx() ctx: RequestContext, @Query("status") status?: string) {
-    return this.stories.list(ctx.publicationId, status);
+  list(
+    @RequestCtx() ctx: RequestContext,
+    @Query("status") status?: string,
+    @Query("source") source?: string,
+  ) {
+    return this.stories.list(ctx.publicationId, status, source);
   }
 
   @Get(":id")
@@ -44,6 +54,16 @@ export class StoriesController {
   @Audited({ action: "story.created", subjectType: "story", subjectIdFrom: "response.id" })
   create(@Body() dto: CreateStoryDto, @RequestCtx() ctx: RequestContext) {
     return this.stories.create(dto, ctx);
+  }
+
+  @Post("bulk-delete")
+  @RequirePermission("story.delete")
+  @Audited({
+    action: "story.deleted.bulk",
+    subjectType: "story",
+  })
+  bulkDelete(@Body() dto: BulkDeleteStoriesDto, @RequestCtx() ctx: RequestContext) {
+    return this.stories.bulkDelete(dto.ids, ctx);
   }
 
   @Patch(":id/autosave")
@@ -99,5 +119,15 @@ export class StoriesController {
     @RequestCtx() ctx: RequestContext,
   ) {
     return this.stories.rollback(id, dto.version, ctx);
+  }
+
+  @Delete(":id")
+  @RequirePermission("story.delete")
+  @Audited({ action: "story.deleted", subjectType: "story", subjectIdFrom: "params.id" })
+  deleteOne(
+    @Param("id", ParseUUIDPipe) id: string,
+    @RequestCtx() ctx: RequestContext,
+  ) {
+    return this.stories.softDelete(id, ctx);
   }
 }

@@ -60,8 +60,8 @@ make go-build
 
 - [x] Turborepo + Go workspace scaffold
 - [x] `pnpm generate` / `buf generate` succeeds (7 events + envelope, TS + Go)
-- [ ] Migrations apply on a fresh Postgres (**needs Docker Desktop** — not installed yet)
-- [ ] `docker compose up` services healthy (**needs Docker Desktop**)
+- [x] Migrations apply on a fresh Postgres
+- [x] `docker compose up` services healthy
 - [x] `turbo build` passes (editorial-core, admin, site, contracts)
 - [x] Go services build (`delivery`, `workers`)
 - [x] CI skeletons (TS + Go tracks) + dependency-cruiser rules present
@@ -108,7 +108,7 @@ BOOTSTRAP_KEYCLOAK_SUB=<sub> pnpm --filter @newsroom/editorial-core db:bootstrap
 - [x] Permission guard honors `role_assignments`
 - [x] Audit interceptor on mutations
 - [x] Staff CRUD
-- [ ] Live verification (requires Docker + Keycloak + Postgres)
+- [x] Live verification (Docker + Keycloak + Postgres)
 
 ## Phase 3 — Content (current)
 
@@ -215,7 +215,7 @@ pnpm --filter @newsroom/site dev
 - [x] `openapi.yaml` + route naming CI lint
 - [x] Next.js renderer + home/story routes
 - [x] Cache-purge consumer wired to delivery internal purge
-- [ ] Live end-to-end (needs Docker + published content)
+- [x] Live end-to-end (Docker + published content)
 
 ## Phase 6 — Live + breaking (current)
 
@@ -281,9 +281,9 @@ go run ./services/workers/cmd/workers
 - [x] Automated collection rules + Delivery resolver
 - [x] Section ↔ landing-collection auto-create
 - [x] Homepage/section purge via `collection.updated` outbox
-- [ ] Live E2E pin story → homepage updates (needs Docker)
+- [x] Live E2E pin story → homepage updates (Docker)
 
-- [ ] Live E2E pin story → homepage updates (needs Docker)
+- [x] Live E2E pin story → homepage updates (Docker)
 
 ## Phase 8 — Search + media
 

@@ -96,6 +96,12 @@ export class EditLockService {
     await this.redis.srem(this.presenceKey(storyId), `${staffId}|${parsed.holderName}`);
   }
 
+  async releaseAll(storyId: string): Promise<void> {
+    await this.redis.del(this.lockKey(storyId));
+    await this.redis.del(this.presenceKey(storyId));
+    await this.redis.del(this.livePresenceKey(storyId));
+  }
+
   async assertLockHolder(storyId: string, staffId: string): Promise<void> {
     const key = this.lockKey(storyId);
     const existing = await this.redis.get(key);

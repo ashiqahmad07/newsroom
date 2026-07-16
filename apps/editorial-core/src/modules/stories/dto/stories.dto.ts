@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
@@ -128,8 +129,9 @@ export class AutosaveStoryDto {
   seo?: Record<string, unknown>;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsUUID()
-  primarySectionId?: string;
+  primarySectionId?: string | null;
 
   @IsOptional()
   @IsArray()
@@ -157,4 +159,10 @@ export class RollbackStoryDto {
   @IsInt()
   @Min(1)
   version!: number;
+}
+
+export class BulkDeleteStoriesDto {
+  @IsArray()
+  @IsUUID("4", { each: true })
+  ids!: string[];
 }

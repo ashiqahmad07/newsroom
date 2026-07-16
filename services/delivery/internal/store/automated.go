@@ -61,7 +61,7 @@ func (s *Store) GetAutomatedStories(ctx context.Context, rulesRaw json.RawMessag
 	}
 
 	query := fmt.Sprintf(`
-		SELECT s.id, s.headline, s.slug, s.published_at
+		SELECT s.id, s.headline, s.slug, s.published_at, s.seo, s.custom_fields
 		FROM stories.stories s
 		WHERE %s
 		ORDER BY %s DESC NULLS LAST
@@ -77,7 +77,7 @@ func (s *Store) GetAutomatedStories(ctx context.Context, rulesRaw json.RawMessag
 	var out []StoryTeaser
 	for rows.Next() {
 		var t StoryTeaser
-		if err := rows.Scan(&t.ID, &t.Headline, &t.Slug, &t.PublishedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Headline, &t.Slug, &t.PublishedAt, &t.SEO, &t.CustomFields); err != nil {
 			return nil, err
 		}
 		out = append(out, t)

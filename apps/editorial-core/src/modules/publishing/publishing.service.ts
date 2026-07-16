@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, max, sql } from "drizzle-orm";
 import type { Permission } from "../../common/policy/permissions";
 import type { RequestContext } from "../../common/auth/auth.types";
 import { DRIZZLE } from "../../database/database.constants";
@@ -18,6 +18,9 @@ import {
   storyTags,
   storyVersions,
 } from "../../database/schema/stories";
+import { collections } from "../../database/schema/curation";
+import { collectionItems } from "../../database/schema/collection-items";
+import { sections } from "../../database/schema/taxonomy";
 import { outbox } from "../../database/schema/publishing";
 import {
   workflowStates,
@@ -72,6 +75,9 @@ export class PublishingService {
    * Writes story update + outbox row in ONE transaction (locked pattern).
    */
   async publish(storyId: string, dto: PublishStoryDto, ctx: RequestContext) {
+    const story = await this.getStoryForPublish(storyId, ctx.publicationId);
+    this.assertSyndicatedPublishAllowed(story, ctx);
+
     return this.transitionStory(storyId, "published", ctx, {
       requiredPermission: "story.publish",
       checklist: true,
@@ -94,6 +100,95 @@ export class PublishingService {
       .limit(1);
     if (!story) throw new NotFoundException("Story not found");
     return story;
+  }
+
+  /** Admin-only: draft/review → published for scraped (source_name) stories. */
+  async approveSyndicated(
+    storyId: string,
+    dto: PublishStoryDto,
+    ctx: RequestContext,
+  ) {
+    if (!ctx.permissions.has("story.approve.syndicated")) {
+      throw new ForbiddenException("Requires story.approve.syndicated");
+    }
+
+    const story = await this.getStoryForPublish(storyId, ctx.publicationId);
+    if (!story.sourceName) {
+      throw new BadRequestException("Story is not from syndication");
+    }
+
+    if (story.status === "draft") {
+      await this.submit(
+        storyId,
+        { note: "Submitted for syndicated approval" },
+        ctx,
+      );
+    } else if (story.status !== "review") {
+      throw new BadRequestException(
+        `Cannot approve syndicated story in status '${story.status}'`,
+      );
+    }
+
+    return this.publish(storyId, dto, ctx);
+  }
+
+  async approveSyndicatedBulk(
+    ids: string[],
+    dto: PublishStoryDto,
+    ctx: RequestContext,
+  ) {
+    const stats = {
+      approved: 0,
+      failed: 0,
+      errors: [] as { id: string; error: string }[],
+    };
+
+    for (const id of ids) {
+      try {
+        await this.approveSyndicated(id, dto, ctx);
+        stats.approved++;
+      } catch (err) {
+        stats.failed++;
+        stats.errors.push({
+          id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return stats;
+  }
+
+  async submitSyndicatedBulk(ids: string[], ctx: RequestContext) {
+    const stats = {
+      submitted: 0,
+      failed: 0,
+      errors: [] as { id: string; error: string }[],
+    };
+
+    for (const id of ids) {
+      try {
+        const story = await this.getStoryForPublish(id, ctx.publicationId);
+        if (!story.sourceName) {
+          throw new BadRequestException("Story is not from syndication");
+        }
+        if (story.status !== "draft") {
+          throw new BadRequestException(
+            `Only draft stories can be submitted (current: '${story.status}')`,
+          );
+        }
+        await this.submit(id, { note: "Submitted for admin review" }, ctx);
+        stats.submitted++;
+      } catch (err) {
+        stats.failed++;
+        stats.errors.push({
+          id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return stats;
   }
 
   /** published → draft (story.unpublish) */
@@ -234,6 +329,124 @@ export class PublishingService {
         .where(eq(stories.id, storyId))
         .returning();
 
+      // When an Ittefaq (syndicated) story becomes published, make it visible on
+      // the site by prepending it into the `home` collection and its section
+      // landing collection (`section-{slug}`).
+      //
+      // Without this, publishing only changes workflow state, but the homepage
+      // is rendered from curated trays (collections).
+      if (updated && updated.sourceName) {
+        const publicationId = updated.publicationId;
+
+        if (opts.emitEvent === "story.published") {
+          const [homeCol] = await tx
+            .select({ id: collections.id })
+            .from(collections)
+            .where(
+              and(
+                eq(collections.publicationId, publicationId),
+                eq(collections.slug, "home"),
+              ),
+            )
+            .limit(1);
+
+          if (homeCol?.id) {
+            await this.prependStoryToCollection(
+              tx,
+              homeCol.id,
+              updated.id,
+            );
+          }
+
+          if (updated.primarySectionId) {
+            const [sec] = await tx
+              .select({ slug: sections.slug })
+              .from(sections)
+              .where(
+                and(
+                  eq(sections.publicationId, publicationId),
+                  eq(sections.id, updated.primarySectionId),
+                ),
+              )
+              .limit(1);
+
+            const landingSlug = sec?.slug ? `section-${sec.slug}` : null;
+            if (landingSlug) {
+              const [landingCol] = await tx
+                .select({ id: collections.id })
+                .from(collections)
+                .where(
+                  and(
+                    eq(collections.publicationId, publicationId),
+                    eq(collections.slug, landingSlug),
+                  ),
+                )
+                .limit(1);
+
+              if (landingCol?.id) {
+                await this.prependStoryToCollection(
+                  tx,
+                  landingCol.id,
+                  updated.id,
+                );
+              }
+            }
+          }
+        }
+
+        if (opts.emitEvent === "story.unpublished") {
+          const [homeCol] = await tx
+            .select({ id: collections.id })
+            .from(collections)
+            .where(
+              and(
+                eq(collections.publicationId, publicationId),
+                eq(collections.slug, "home"),
+              ),
+            )
+            .limit(1);
+
+          if (homeCol?.id) {
+            await this.removeStoryFromCollection(tx, homeCol.id, updated.id);
+          }
+
+          if (updated.primarySectionId) {
+            const [sec] = await tx
+              .select({ slug: sections.slug })
+              .from(sections)
+              .where(
+                and(
+                  eq(sections.publicationId, publicationId),
+                  eq(sections.id, updated.primarySectionId),
+                ),
+              )
+              .limit(1);
+
+            const landingSlug = sec?.slug ? `section-${sec.slug}` : null;
+            if (landingSlug) {
+              const [landingCol] = await tx
+                .select({ id: collections.id })
+                .from(collections)
+                .where(
+                  and(
+                    eq(collections.publicationId, publicationId),
+                    eq(collections.slug, landingSlug),
+                  ),
+                )
+                .limit(1);
+
+              if (landingCol?.id) {
+                await this.removeStoryFromCollection(
+                  tx,
+                  landingCol.id,
+                  updated.id,
+                );
+              }
+            }
+          }
+        }
+      }
+
       if (opts.writeRejectVersion && updated) {
         const bylines = await tx
           .select()
@@ -357,6 +570,91 @@ export class PublishingService {
         transition: { from: story.status, to: toSlug, note: opts.note },
       };
     });
+  }
+
+  private async prependStoryToCollection(
+    tx: any,
+    collectionId: string,
+    storyId: string,
+  ): Promise<void> {
+    const existing = await tx
+      .select({ id: collectionItems.id })
+      .from(collectionItems)
+      .where(
+        and(
+          eq(collectionItems.collectionId, collectionId),
+          eq(collectionItems.itemType, "story"),
+          eq(collectionItems.storyId, storyId),
+        ),
+      )
+      .limit(1);
+
+    if (existing?.length) return;
+
+    await this.shiftCollectionPositionsDown(tx, collectionId);
+
+    await tx.insert(collectionItems).values({
+      collectionId,
+      position: 0,
+      itemType: "story",
+      storyId,
+      associatedMetadata: {},
+    });
+  }
+
+  /**
+   * Bump every item down one slot to free position 0.
+   * Uses a two-phase offset so UNIQUE(collection_id, position) is not violated
+   * when multiple rows are updated in one transaction.
+   */
+  private async shiftCollectionPositionsDown(
+    tx: any,
+    collectionId: string,
+  ): Promise<void> {
+    const offset = 1_000_000;
+    await tx
+      .update(collectionItems)
+      .set({
+        position: sql`${collectionItems.position} + ${offset}`,
+      })
+      .where(eq(collectionItems.collectionId, collectionId));
+
+    await tx
+      .update(collectionItems)
+      .set({
+        position: sql`${collectionItems.position} - ${offset} + 1`,
+      })
+      .where(eq(collectionItems.collectionId, collectionId));
+  }
+
+  private async removeStoryFromCollection(
+    tx: any,
+    collectionId: string,
+    storyId: string,
+  ): Promise<void> {
+    await tx
+      .delete(collectionItems)
+      .where(
+        and(
+          eq(collectionItems.collectionId, collectionId),
+          eq(collectionItems.itemType, "story"),
+          eq(collectionItems.storyId, storyId),
+        ),
+      );
+  }
+
+  private assertSyndicatedPublishAllowed(
+    story: typeof stories.$inferSelect,
+    ctx: RequestContext,
+  ): void {
+    if (
+      story.sourceName &&
+      !ctx.permissions.has("story.approve.syndicated")
+    ) {
+      throw new ForbiddenException(
+        "Publishing syndicated stories requires admin approval",
+      );
+    }
   }
 
   private assertPublishChecklist(

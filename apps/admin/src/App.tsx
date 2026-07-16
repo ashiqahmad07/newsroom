@@ -13,6 +13,8 @@ import { MediaPage } from "./pages/MediaPage";
 import { StaffPage } from "./pages/StaffPage";
 import { StoriesPage } from "./pages/StoriesPage";
 import { StoryEditorPage } from "./pages/StoryEditorPage";
+import { SyndicationPage } from "./pages/SyndicationPage";
+import { TaxonomyPage } from "./pages/TaxonomyPage";
 import { WorkflowBoardPage } from "./pages/WorkflowBoardPage";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -54,6 +56,11 @@ function Shell() {
               <NavLink to="/content-types" className={linkClass}>
                 Types
               </NavLink>
+              {(hasPermission("taxonomy.manage") || hasPermission("collection.edit")) && (
+                <NavLink to="/taxonomy" className={linkClass}>
+                  Sections
+                </NavLink>
+              )}
               <NavLink to="/alerts" className={linkClass}>
                 Alerts
               </NavLink>
@@ -63,6 +70,11 @@ function Shell() {
               <NavLink to="/media" className={linkClass}>
                 Media
               </NavLink>
+              {hasPermission("syndication.fetch") && (
+                <NavLink to="/syndication" className={linkClass}>
+                  Syndication
+                </NavLink>
+              )}
               {hasPermission("staff.manage") && (
                 <NavLink to="/staff" className={linkClass}>
                   Staff
@@ -116,6 +128,8 @@ export function App() {
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/collections/:id" element={<CollectionEditorPage />} />
             <Route path="/media" element={<MediaPage />} />
+            <Route path="/syndication" element={<SyndicationPage />} />
+            <Route path="/taxonomy" element={<TaxonomyPage />} />
             <Route path="/staff" element={<StaffPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

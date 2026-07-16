@@ -26,13 +26,17 @@ const COLUMNS = [
 type ColumnSlug = (typeof COLUMNS)[number]["slug"];
 
 function canDrop(
-  from: ColumnSlug,
+  story: StoryRow,
   to: ColumnSlug,
   has: (p: string) => boolean,
 ): boolean {
+  const from = story.status as ColumnSlug;
   if (from === to) return false;
   if (from === "draft" && to === "review") return has("story.submit");
-  if (from === "review" && to === "published") return has("story.publish");
+  if (from === "review" && to === "published") {
+    if (story.sourceName) return has("story.approve.syndicated");
+    return has("story.publish");
+  }
   if (from === "review" && to === "draft") return has("story.edit.any");
   if (from === "published" && to === "draft") return has("story.unpublish");
   return false;
@@ -90,7 +94,11 @@ export function WorkflowBoardPage() {
       if (story.status === "draft" && to === "review") {
         await api.submitStory(story.id);
       } else if (story.status === "review" && to === "published") {
-        await api.publishStory(story.id);
+        if (story.sourceName) {
+          await api.approveSyndicatedStory(story.id);
+        } else {
+          await api.publishStory(story.id);
+        }
       } else if (story.status === "published" && to === "draft") {
         await api.unpublishStory(story.id);
       } else if (story.status === "review" && to === "draft") {
@@ -132,7 +140,7 @@ export function WorkflowBoardPage() {
     if (!to || !COLUMNS.some((c) => c.slug === to)) return;
     if (story.status === to) return;
 
-    if (!canDrop(story.status as ColumnSlug, to, hasPermission)) {
+    if (!canDrop(story, to, hasPermission)) {
       setError(dropHint(story.status as ColumnSlug, to));
       return;
     }
@@ -332,9 +340,12 @@ function StoryCard({
                 onClick={() => onMove(story, "review")}
               />
             )}
-            {column === "review" && hasPermission("story.publish") && (
+            {column === "review" &&
+              (story.sourceName
+                ? hasPermission("story.approve.syndicated")
+                : hasPermission("story.publish")) && (
               <Action
-                label="Publish"
+                label={story.sourceName ? "Approve" : "Publish"}
                 disabled={!!disabled}
                 onClick={() => onMove(story, "published")}
               />

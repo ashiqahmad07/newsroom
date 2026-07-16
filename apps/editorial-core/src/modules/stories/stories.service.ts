@@ -29,13 +29,16 @@ export class StoriesService {
     private readonly editLocks: EditLockService,
   ) {}
 
-  list(publicationId: string, status?: string) {
+  list(publicationId: string, status?: string, sourceName?: string) {
     const conditions = [
       eq(stories.publicationId, publicationId),
       isNull(stories.deletedAt),
     ];
     if (status) {
       conditions.push(eq(stories.status, status));
+    }
+    if (sourceName) {
+      conditions.push(eq(stories.sourceName, sourceName));
     }
     return this.db
       .select()
@@ -261,6 +264,57 @@ export class StoriesService {
     await this.replaceAssociations(storyId, snapshot);
     await this.saveVersionSnapshot(storyId, ctx.user.staffUserId, `rollback to v${version}`);
     return updated;
+  }
+
+  async softDelete(storyId: string, ctx: RequestContext) {
+    const story = await this.getById(storyId, ctx.publicationId);
+    const now = new Date();
+
+    const [deleted] = await this.db
+      .update(stories)
+      .set({
+        deletedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(stories.id, storyId))
+      .returning({
+        id: stories.id,
+      });
+
+    if (!deleted) {
+      throw new NotFoundException("Story not found");
+    }
+
+    await this.editLocks.releaseAll(storyId);
+
+    return {
+      id: deleted.id,
+      deleted: true,
+      previousStatus: story.status,
+    };
+  }
+
+  async bulkDelete(ids: string[], ctx: RequestContext) {
+    const stats = {
+      deleted: 0,
+      failed: 0,
+      errors: [] as { id: string; error: string }[],
+    };
+
+    for (const id of ids) {
+      try {
+        await this.softDelete(id, ctx);
+        stats.deleted++;
+      } catch (err) {
+        stats.failed++;
+        stats.errors.push({
+          id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return stats;
   }
 
   private async replaceAssociations(storyId: string, snapshot: StorySnapshot) {

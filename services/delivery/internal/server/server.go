@@ -26,9 +26,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/collections/{slug}", s.corsWrap(s.api.GetCollection))
 	mux.HandleFunc("GET /api/v1/alerts", s.corsWrap(s.api.GetAlerts))
 
-	mux.HandleFunc("GET /api/v1/sections/{slug}/stories", s.corsWrap(func(w http.ResponseWriter, _ *http.Request) {
-		s.api.NotImplemented(w, "section archive")
-	}))
+	mux.HandleFunc("GET /api/v1/sections/{slug}/stories", s.corsWrap(s.api.GetSectionStories))
 	mux.HandleFunc("GET /api/v1/tags/{slug}/stories", s.corsWrap(func(w http.ResponseWriter, _ *http.Request) {
 		s.api.NotImplemented(w, "tag listing")
 	}))
@@ -36,6 +34,9 @@ func (s *Server) Handler() http.Handler {
 		s.api.NotImplemented(w, "author profile")
 	}))
 	mux.HandleFunc("GET /api/v1/search", s.corsWrap(s.api.GetSearch))
+
+	mux.HandleFunc("GET /assets/{id}", s.corsWrap(s.api.ServeAssetFile))
+	mux.HandleFunc("GET /cdn/images/{id}", s.corsWrap(s.api.ServeCfImage))
 
 	mux.HandleFunc("POST /internal/v1/purge-tags", s.api.PurgeTags)
 

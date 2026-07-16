@@ -88,13 +88,33 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  listStories: () => request<import("./types").StoryRow[]>("/stories"),
+  listStories: (params?: { status?: string; source?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.status) sp.set("status", params.status);
+    if (params?.source) sp.set("source", params.source);
+    const q = sp.toString();
+    return request<import("./types").StoryRow[]>(
+      q ? `/stories?${q}` : "/stories",
+    );
+  },
   getStory: (id: string) => request<import("./types").StoryDetail>(`/stories/${id}`),
   createStory: (body: { contentTypeId: string; headline?: string }) =>
     request<import("./types").StoryRow>("/stories", {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  deleteStory: (id: string) =>
+    request<{ id: string; deleted: boolean }>(`/stories/${id}`, {
+      method: "DELETE",
+    }),
+  bulkDeleteStories: (ids: string[]) =>
+    request<{ deleted: number; failed: number; errors: { id: string; error: string }[] }>(
+      "/stories/bulk-delete",
+      {
+        method: "POST",
+        body: JSON.stringify({ ids }),
+      },
+    ),
   autosaveStory: (id: string, body: unknown) =>
     request(`/stories/${id}/autosave`, {
       method: "PATCH",
@@ -130,6 +150,21 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ note }),
     }),
+  approveSyndicatedStory: (id: string) =>
+    request(`/stories/${id}/approve-syndicated`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  approveSyndicatedBulk: (ids: string[]) =>
+    request<{ approved: number; failed: number; errors: { id: string; error: string }[] }>(
+      "/stories/syndicated/approve-bulk",
+      { method: "POST", body: JSON.stringify({ ids }) },
+    ),
+  submitSyndicatedBulk: (ids: string[]) =>
+    request<{ submitted: number; failed: number; errors: { id: string; error: string }[] }>(
+      "/stories/syndicated/submit-bulk",
+      { method: "POST", body: JSON.stringify({ ids }) },
+    ),
 
   // Internal notes
   listStoryNotes: (storyId: string) =>
@@ -232,8 +267,24 @@ export const api = {
 
   // Sections
   listSections: () => request<import("./types").SectionRow[]>("/sections"),
-  createSection: (body: { slug: string; name: string; description?: string }) =>
-    request("/sections", { method: "POST", body: JSON.stringify(body) }),
+  createSection: async (body: { slug: string; name: string; description?: string }) => {
+    const res = await request<
+      | { section: import("./types").SectionRow }
+      | import("./types").SectionRow
+    >("/sections", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return "section" in res ? res.section : res;
+  },
+  updateSection: (
+    id: string,
+    body: { name?: string; description?: string | null; status?: string },
+  ) =>
+    request<import("./types").SectionRow>(`/sections/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
 
   // Media
   listAssets: (q?: string, kind?: string) => {
@@ -297,6 +348,49 @@ export const api = {
   deleteRoleAssignment: (id: string) =>
     request<{ id: string; deleted: boolean }>(`/staff/role-assignments/${id}`, {
       method: "DELETE",
+    }),
+
+  // Syndication (Ittefaq)
+  syndicationStatus: () =>
+    request<{
+      running: boolean;
+      lastFinishedAt: string | null;
+      enabled: boolean;
+    }>("/syndication/status"),
+  listSyndicationRuns: (limit = 10) =>
+    request<
+      Array<{
+        id: string;
+        sourceName: string;
+        mode: string;
+        status: string;
+        startedAt: string;
+        finishedAt: string | null;
+        stats: {
+          found?: number;
+          matched?: number;
+          imported?: number;
+          skipped?: number;
+          failed?: number;
+          dateFrom?: string;
+          dateTo?: string;
+          errors?: { url: string; error: string }[];
+        };
+        triggeredBy: string | null;
+      }>
+    >(`/syndication/runs?limit=${limit}`),
+  getSyndicationRun: (id: string) =>
+    request<Record<string, unknown>>(`/syndication/runs/${id}`),
+  startSyndicationRun: (body: {
+    mode: "latest" | "date" | "range";
+    categories?: string[];
+    perCategory?: number;
+    dateFrom?: string;
+    dateTo?: string;
+  }) =>
+    request<{ runId: string }>("/syndication/runs", {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
 
   search: (q: string, cursor?: string) => {
